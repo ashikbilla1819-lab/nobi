@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - Export System</title>
+    
+    <!-- Libraries for PDF and Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --secondary-color: #1e40af;
+            --success-color: #10b981;
+            --export-color: #d97706; /* Amber/Orange for Export */
+            --action-color: #8b5cf6;
+            --danger-color: #dc2626;
+            --bg-color: #f3f4f6;
+            --card-bg: #ffffff;
+            --text-main: #1f2937;
+            --text-muted: #6b7280;
+            --border-color: #e5e7eb;
+            --present-color: #10b981;
+            --absent-color: #ef4444;
+            --leave-color: #f59e0b;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-main); padding: 20px; line-height: 1.6; }
+        .container { max-width: 1400px; margin: 0 auto; }
+
+        /* --- LOGIN PAGE STYLES --- */
+        #loginSection {
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: fixed;
+            top: 0; left: 0; width: 100%;
+            background: var(--bg-color);
+            z-index: 2000;
+        }
+
+        .login-card {
+            background: white;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        .login-card h2 { margin-bottom: 20px; color: var(--primary-color); }
+        .login-form input {
+            width: 100%; padding: 12px; margin-bottom: 15px;
+            border: 1px solid var(--border-color); border-radius: 6px;
+            font-size: 1rem; outline: none;
+        }
+        .login-form input:focus { border-color: var(--primary-color); }
+        .login-btn {
+            width: 100%; padding: 12px; background: var(--primary-color); color: white;
+            border: none; border-radius: 6px; font-size: 1rem; cursor: pointer; font-weight: bold;
+        }
+        .login-btn:hover { background: var(--secondary-color); }
+        .login-error { color: var(--danger-color); margin-bottom: 15px; font-size: 0.9rem; display: none; }
+
+        /* --- DASHBOARD STYLES --- */
+        #dashboardSection { display: none; /* Hidden by default */ }
+        
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        header h1 { font-size: 1.8rem; }
+        
+        .logout-btn {
+            background-color: var(--danger-color); color: white; border: none;
+            padding: 8px 20px; border-radius: 6px; cursor: pointer; font-weight: 600;
+        }
+        .logout-btn:hover { background-color: #b91c1c; }
+
+        header p { color: var(--text-muted); font-size: 0.9rem; margin-top: 5px; }
+
+        /* Controls */
+        .controls {
+            display: flex; gap: 15px; margin-bottom: 25px; flex-wrap: wrap;
+            background: var(--card-bg); padding: 20px; border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05); align-items: flex-end;
+        }
+        .input-group { flex: 1; min-width: 140px; }
+        .input-group label { display: block; margin-bottom: 5px; font-size: 0.85rem; color: var(--text-muted); font-weight: 600; }
+        
+        input, select {
+            width: 100%; padding: 10px 15px; border: 1px solid var(--border-color);
+            border-radius: 6px; font-size: 0.95rem; outline: none;
+        }
+        input:focus, select:focus { border-color: var(--primary-color); }
+
+        .btn-add, .btn-export {
+            color: white; border: none;
+            padding: 11px 20px; border-radius: 6px; cursor: pointer; font-weight: 600;
+            height: 45px; transition: background 0.2s; white-space: nowrap;
+        }
+        .btn-add { background-color: var(--success-color); min-width: 130px; }
+        .btn-add:hover { background-color: #059669; }
+        
+        .btn-export { background-color: var(--export-color); }
+        .btn-export:hover { background-color: #b45309; }
+
+        /* Table */
+        .table-responsive { overflow-x: auto; background: var(--card-bg); border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        table { width: 100%; border-collapse: collapse; min-width: 1100px; }
+        thead { background-color: var(--primary-color); color: white; }
+        th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid var(--border-color); }
+        th { font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; }
+        tr:hover { background-color: #f9fafb; }
+
+        .emp-id { font-family: monospace; font-weight: bold; background: #eee; padding: 2px 6px; border-radius: 4px; font-size: 0.9rem; }
+        
+        /* History Stats */
+        .history-stats { font-size: 0.85rem; display: flex; flex-direction: column; gap: 3px; }
+        .stat-line { display: flex; align-items: center; gap: 5px; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+        .bg-p { background-color: var(--present-color); }
+        .bg-a { background-color: var(--absent-color); }
+        .bg-l { background-color: var(--leave-color); }
+
+        .day-status { font-weight: bold; font-size: 0.9rem; display: inline-block; padding: 4px 8px; border-radius: 4px; }
+        .text-no-record { color: #999; font-style: italic; font-size: 0.85rem; }
+
+        .btn { padding: 5px 10px; border: none; border-radius: 4px; cursor: pointer; font-size: 0.8rem; color: white; margin-right: 4px; }
+        .btn-history { background-color: var(--secondary-color); }
+        .btn-attendance { background-color: var(--action-color); }
+        .btn-delete { background-color: var(--danger-color); }
+        .btn:hover { opacity: 0.9; }
+
+        /* Modals */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.5); display: flex; justify-content: center; align-items: center;
+            opacity: 0; visibility: hidden; transition: all 0.3s ease; z-index: 1000;
+        }
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+        .modal {
+            background: white; padding: 25px; border-radius: 12px;
+            width: 90%; max-width: 500px; transform: translateY(20px); transition: transform 0.3s ease;
+        }
+        .modal-overlay.active .modal { transform: translateY(0); }
+        .modal-header { display: flex; justify-content: space-between; margin-bottom: 20px; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        .close-btn { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #888; }
+
+        /* Form */
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: 600; color: var(--text-main); }
+        .btn-submit { width: 100%; background-color: var(--primary-color); color: white; padding: 12px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; }
+        
+        .status-options { display: flex; gap: 10px; margin-top: 5px; }
+        .status-label { display: flex; align-items: center; gap: 5px; cursor: pointer; padding: 5px 10px; border: 1px solid #ddd; border-radius: 4px; }
+        .status-label input { width: auto; margin: 0; border: none; }
+
+        /* History View */
+        .profile-summary { display: flex; align-items: center; gap: 15px; margin-bottom: 20px; }
+        .avatar-placeholder { width: 50px; height: 50px; background: var(--primary-color); color: white; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-weight: bold; font-size: 1.2rem; }
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; text-align: center; }
+        .stat-card { padding: 10px; border-radius: 8px; background: #f8fafc; border: 1px solid var(--border-color); }
+        .stat-number { display: block; font-size: 1.5rem; font-weight: bold; }
+        .stat-label { font-size: 0.8rem; color: var(--text-muted); }
+        
+        .text-present { color: var(--present-color); }
+        .text-absent { color: var(--absent-color); }
+        .text-leave { color: var(--leave-color); }
+
+        .history-list { list-style: none; max-height: 300px; overflow-y: auto; }
+        .history-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f1f1f1; font-size: 0.9rem; }
+
+        /* Toast */
+        .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #333; color: white; padding: 12px 24px; border-radius: 50px; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 2000; }
+        .toast.show { opacity: 1; }
+
+        @media (max-width: 600px) {
+            .controls { flex-direction: column; align-items: stretch; }
+            .btn-add, .btn-export { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- LOGIN SECTION (Visible by default) -->
+    <div id="loginSection">
+        <div class="login-card">
+            <h2>Admin Login</h2>
+            <div id="loginError" class="login-error">Wrong Username or Password!</div>
+            <div class="login-form">
+                <input type="text" id="usernameInput" placeholder="Username" required>
+                <input type="password" id="passwordInput" placeholder="Password" required>
+                <button class="login-btn" onclick="attemptLogin()">Login to Panel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- DASHBOARD SECTION (Hidden until logged in) -->
+    <div id="dashboardSection" class="container">
+        <header>
+            <div>
+                <h1>Admin Dashboard</h1>
+                <p>Manage Employees, Attendance & Export Data</p>
+            </div>
+            <button class="logout-btn" onclick="logout()">Logout</button>
+        </header>
+
+        <!-- Controls -->
+        <section class="controls">
+            <div class="input-group">
+                <label>Search (Name/ID)</label>
+                <input type="text" id="searchInput" placeholder="Type name or ID...">
+            </div>
+            
+            <!-- Specific Date Filter -->
+            <div class="input-group">
+                <label>Specific Date (তারিখ)</label>
+                <input type="date" id="dateFilter">
+            </div>
+
+            <!-- Month Filter -->
+            <div class="input-group">
+                <label>Month Filter (মাস)</label>
+                <select id="monthFilter">
+                    <option value="">সব মাস (All)</option>
+                    <option value="0">জানুয়ারি (January)</option>
+                    <option value="1">ফেব্রুয়ারি (February)</option>
+                    <option value="2">মার্চ (March)</option>
+                    <option value="3">এপ্রিল (April)</option>
+                    <option value="4">মে (May)</option>
+                    <option value="5">জুন (June)</option>
+                    <option value="6">জুলাই (July)</option>
+                    <option value="7">আগস্ট (August)</option>
+                    <option value="8">সেপ্টেম্বর (September)</option>
+                    <option value="9">অক্টোবর (October)</option>
+                    <option value="10">নভেম্বর (November)</option>
+                    <option value="11">ডিসেম্বর (December)</option>
+                </select>
+            </div>
+
+            <div class="input-group">
+                <label>Section</label>
+                <select id="sectionFilter">
+                    <option value="">All Sections</option>
+                    <option value="Production">Production</option>
+                    <option value="Sales">Sales</option>
+                    <option value="IT">IT</option>
+                    <option value="HR">HR</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <label>Shift</label>
+                <select id="shiftFilter">
+                    <option value="">All Shifts</option>
+                    <option value="Morning">Morning</option>
+                    <option value="Evening">Evening</option>
+                    <option value="Night">Night</option>
+                </select>
+            </div>
+            
+            <button class="btn-add" onclick="openAddModal()">+ Add Member</button>
+            <!-- EXPORT BUTTONS -->
+            <button class="btn-export" onclick="downloadExcel()">Excel Download</button>
+            <button class="btn-export" onclick="downloadPDF()">PDF Download</button>
+        </section>
+
+        <!-- Table -->
+        <main class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>ID</th>
+                        <th>Section</th>
+                        <th>Shift</th>
+                        <th>Phone</th>
+                        <th>Attendance History</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="employeeTableBody">
+                    <!-- JS renders rows here -->
+                </tbody>
+            </table>
+        </main>
+    </div>
+
+<!-- MODAL 1: View History -->
+<div class="modal-overlay" id="historyModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 id="modalName">Name</h2>
+            <button class="close-btn" onclick="closeHistoryModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="profile-summary">
+                <div class="avatar-placeholder" id="modalInitials">AB</div>
+                <div>
+                    <strong id="modalDetails">Section - Shift</strong><br>
+                    <span class="emp-id" id="modalIdDisplay">ID: 000</span><br>
+                    <span style="font-size:0.9rem; color:#666;" id="modalPhone"></span>
+                </div>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card"><span class="stat-number text-present" id="statPresent">0</span><span class="stat-label">Present</span></div>
+                <div class="stat-card"><span class="stat-number text-absent" id="statAbsent">0</span><span class="stat-label">Absent</span></div>
+                <div class="stat-card"><span class="stat-number text-leave" id="statLeave">0</span><span class="stat-label">Leave</span></div>
+            </div>
+
+            <h3 id="historyTitle">History Log</h3>
+            <ul class="history-list" id="historyList"></ul>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 2: Add Member -->
+<div class="modal-overlay" id="addMemberModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2>Add New Member</h2>
+            <button class="close-btn" onclick="closeAddModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <form id="addMemberForm">
+                <div class="form-group">
+                    <label>Employee ID</label>
+                    <input type="text" id="newId" placeholder="e.g. A-101 or EMP202" required>
+                </div>
+                <div class="form-group">
+                    <label>Full Name</label>
+                    <input type="text" id="newName" required>
+                </div>
+                <div class="form-group">
+                    <label>Phone Number</label>
+                    <input type="tel" id="newPhone" required>
+                </div>
+                <div class="form-group">
+                    <label>Section</label>
+                    <select id="newSection" required>
+                        <option value="Production">Production</option>
+                        <option value="Sales">Sales</option>
+                        <option value="IT">IT</option>
+                        <option value="HR">HR</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Shift</label>
+                    <select id="newShift" required>
+                        <option value="Morning">Morning</option>
+                        <option value="Evening">Evening</option>
+                        <option value="Night">Night</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn-submit">Save Member</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 3: Mark Attendance -->
+<div class="modal-overlay" id="attendanceModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2>Mark Attendance</h2>
+            <button class="close-btn" onclick="closeAttendanceModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <p style="margin-bottom: 15px; color: #666;">
+                Managing: <strong id="attEmpName" style="color:var(--primary-color)"></strong>
+            </p>
+            <form id="attendanceForm">
+                <input type="hidden" id="attEmpId">
+                <div class="form-group">
+                    <label for="attDate">Date</label>
+                    <input type="date" id="attDate" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="attShift">Shift</label>
+                    <select id="attShift" required>
+                        <option value="Morning">Morning</option>
+                        <option value="Evening">Evening</option>
+                        <option value="Night">Night</option>
+                    </select>
+                    <small style="color:#888; font-size:0.8rem;">Select shift if different from usual.</small>
+                </div>
+
+                <div class="form-group">
+                    <label>Status</label>
+                    <div class="status-options">
+                        <label class="status-label"><input type="radio" name="status" value="Present" checked> Present</label>
+                        <label class="status-label"><input type="radio" name="status" value="Absent"> Absent</label>
+                        <label class="status-label"><input type="radio" name="status" value="Leave"> Leave</label>
+                    </div>
+                </div>
+                <button type="submit" class="btn-submit" style="background-color: var(--action-color);">Update Status</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="toast">Message</div>
+
+<script>
+    // --- 0. LOGIN LOGIC ---
+    
+    const CREDENTIALS = {
+        user: "nobi",
+        pass: "22080"
+    };
+
+    function checkLoginStatus() {
+        const isLoggedIn = sessionStorage.getItem('adminLoggedIn');
+        if (isLoggedIn === 'true') {
+            document.getElementById('loginSection').style.display = 'none';
+            document.getElementById('dashboardSection').style.display = 'block';
+            initApp(); // Load app data
+        } else {
+            document.getElementById('loginSection').style.display = 'flex';
+            document.getElementById('dashboardSection').style.display = 'none';
+        }
+    }
+
+    function attemptLogin() {
+        const u = document.getElementById('usernameInput').value;
+        const p = document.getElementById('passwordInput').value;
+
+        if (u === CREDENTIALS.user && p === CREDENTIALS.pass) {
+            sessionStorage.setItem('adminLoggedIn', 'true');
+            document.getElementById('loginError').style.display = 'none';
+            checkLoginStatus(); // Refresh UI
+        } else {
+            document.getElementById('loginError').style.display = 'block';
+        }
+    }
+
+    function logout() {
+        sessionStorage.removeItem('adminLoggedIn');
+        checkLoginStatus();
+    }
+
+    // --- 1. Initial Data ---
+    
+    function generateRandomHistory(defaultShift) {
+        const history = [];
+        const statuses = ['Present', 'Present', 'Present', 'Absent', 'Leave']; 
+        const shifts = [defaultShift, 'Morning', 'Evening', 'Night']; 
+        const today = new Date();
+        
+        for (let i = 0; i < 365; i++) {
+            const date = new Date(today);
+            date.setDate(date.getDate() - i);
+            const dateStr = date.toISOString().split('T')[0];
+            const randomStatus = statuses[Math.floor(Math.random() * statuses.length)];
+            const randomShift = shifts[Math.floor(Math.random() * shifts.length)];
+            
+            history.push({ 
+                date: dateStr, 
+                status: randomStatus,
+                shift: randomShift 
+            });
+        }
+        return history;
+    }
+
+    const initialEmployees = [
+        { id: "A-101", name: "Rahim Uddin", section: "Production", shift: "Morning", phone: "01712345678", history: generateRandomHistory('Morning') },
+        { id: "B-102", name: "Karim Sheikh", section: "Sales", shift: "Evening", phone: "01812345678", history: generateRandomHistory('Evening') },
+        { id: "C-103", name: "Nusrat Jahan", section: "HR", shift: "Morning", phone: "01912345678", history: generateRandomHistory('Morning') }
+    ];
+
+    let employees;
+
+    function initApp() {
+        // Load Data
+        const stored = localStorage.getItem('employeeSystemData');
+        if (stored) {
+            employees = JSON.parse(stored);
+        } else {
+            employees = initialEmployees;
+        }
+        
+        // Set current month filter
+        const today = new Date();
+        document.getElementById('monthFilter').value = today.getMonth();
+        
+        filterData();
+    }
+
+    // --- 2. LocalStorage Logic ---
+    
+    function saveData() {
+        localStorage.setItem('employeeSystemData', JSON.stringify(employees));
+    }
+
+    // --- 3. Helper Functions ---
+    
+    function getHistoryByMonth(fullHistory, monthIndex) {
+        if (monthIndex === "") return fullHistory;
+        return fullHistory.filter(entry => {
+            const entryDate = new Date(entry.date);
+            return entryDate.getMonth() == monthIndex;
+        });
+    }
+
+    function getStats(historyArray) {
+        let p = 0, a = 0, l = 0;
+        historyArray.forEach(h => {
+            if(h.status === 'Present') p++;
+            if(h.status === 'Absent') a++;
+            if(h.status === 'Leave') l++;
+        });
+        return { p, a, l };
+    }
+
+    function getInitials(name) {
+        const p = name.split(' ');
+        return p.length > 1 ? p[0][0] + p[1][0] : p[0].substring(0, 2).toUpperCase();
+    }
+
+    function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg; t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), 3000);
+    }
+
+    // --- 4. DOM Elements ---
+    const tableBody = document.getElementById('employeeTableBody');
+    const searchInput = document.getElementById('searchInput');
+    const dateFilter = document.getElementById('dateFilter');
+    const monthFilter = document.getElementById('monthFilter');
+    const sectionFilter = document.getElementById('sectionFilter');
+    const shiftFilter = document.getElementById('shiftFilter');
+
+    const historyModal = document.getElementById('historyModal');
+    const addMemberModal = document.getElementById('addMemberModal');
+    const attendanceModal = document.getElementById('attendanceModal');
+
+    const addMemberForm = document.getElementById('addMemberForm');
+    const attendanceForm = document.getElementById('attendanceForm');
+
+    // --- 5. Render Table Logic ---
+    function renderTable(data) {
+        tableBody.innerHTML = '';
+        if (data.length === 0) {
+            tableBody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px;">No records found.</td></tr>';
+            return;
+        }
+
+        const selectedMonth = monthFilter.value;
+        const selectedDate = dateFilter.value;
+
+        data.forEach(emp => {
+            let historyHtmlContent = '';
+
+            if (selectedDate) {
+                const dayRecord = emp.history.find(h => h.date === selectedDate);
+                
+                if (dayRecord) {
+                    let color = '#666';
+                    if(dayRecord.status === 'Present') color = 'var(--present-color)';
+                    if(dayRecord.status === 'Absent') color = 'var(--absent-color)';
+                    if(dayRecord.status === 'Leave') color = 'var(--leave-color)';
+                    
+                    historyHtmlContent = `<span class="day-status" style="color:${color}; background:${color}20;">${dayRecord.status} <small>(${dayRecord.shift})</small></span>`;
+                } else {
+                    historyHtmlContent = `<span class="text-no-record">No Entry on this date</span>`;
+                }
+            } else {
+                const filteredHistory = getHistoryByMonth(emp.history, selectedMonth);
+                const stats = getStats(filteredHistory);
+                historyHtmlContent = `
+                    <div class="history-stats">
+                        <div class="stat-line"><span class="dot bg-p"></span> Present: ${stats.p}</div>
+                        <div class="stat-line"><span class="dot bg-a"></span> Absent: ${stats.a}</div>
+                        <div class="stat-line"><span class="dot bg-l"></span> Leave:  ${stats.l}</div>
+                    </div>
+                `;
+            }
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>${emp.name}</strong></td>
+                <td><span class="emp-id">${emp.id}</span></td>
+                <td>${emp.section}</td>
+                <td>${emp.shift}</td>
+                <td><a href="tel:${emp.phone}" style="color:var(--primary-color); text-decoration:none;">${emp.phone}</a></td>
+                <td>${historyHtmlContent}</td>
+                <td>
+                    <button class="btn btn-attendance" onclick="openAttendanceModal('${emp.id}')">Mark</button>
+                    <button class="btn btn-history" onclick="openHistoryModal('${emp.id}')">View</button>
+                    <button class="btn btn-delete" onclick="deleteMember('${emp.id}')">Delete</button>
+                </td>
+            `;
+            tableBody.appendChild(tr);
+        });
+    }
+
+    // --- 6. EXPORT LOGIC (PDF & Excel) ---
+    
+    // Helper to get formatted data for export based on current filters
+    function getExportData() {
+        const selectedMonth = monthFilter.value;
+        const selectedDate = dateFilter.value;
+        const txt = searchInput.value.toLowerCase();
+        const sec = sectionFilter.value;
+        const shf = shiftFilter.value;
+
+        // Re-filter (Same logic as filterData)
+        const filtered = employees.filter(emp => {
+            const idStr = String(emp.id).toLowerCase();
+            const matchSearch = emp.name.toLowerCase().includes(txt) || idStr.includes(txt);
+            const matchSec = sec === "" || emp.section === sec;
+            const matchShf = shf === "" || emp.shift === shf;
+            return matchSearch && matchSec && matchShf;
+        });
+
+        // Create export rows
+        const exportRows = [['Name', 'ID', 'Section', 'Shift', 'Phone', 'Attendance History']];
+        
+        filtered.forEach(emp => {
+            let historyText = "";
+
+            if (selectedDate) {
+                const dayRecord = emp.history.find(h => h.date === selectedDate);
+                if (dayRecord) {
+                    historyText = `${dayRecord.status} (${dayRecord.shift})`;
+                } else {
+                    historyText = "No Entry";
+                }
+            } else {
+                const filteredHistory = getHistoryByMonth(emp.history, selectedMonth);
+                const stats = getStats(filteredHistory);
+                historyText = `P:${stats.p}, A:${stats.a}, L:${stats.l}`;
+            }
+
+            exportRows.push([
+                emp.name,
+                emp.id,
+                emp.section,
+                emp.shift,
+                emp.phone,
+                historyText
+            ]);
+        });
+
+        return exportRows;
+    }
+
+    window.downloadPDF = function() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+
+        const data = getExportData();
+
+        // Title
+        doc.setFontSize(18);
+        doc.text("Employee Attendance Report", 14, 20);
+        
+        // Filters Info
+        const dateInfo = dateFilter.value ? `Date: ${dateFilter.value}` : (monthFilter.value ? `Month: ${monthFilter.options[monthFilter.selectedIndex].text}` : "All Time");
+        doc.setFontSize(10);
+        doc.text(dateInfo, 14, 30);
+
+        // Table
+        doc.autoTable({
+            head: [data[0]],
+            body: data.slice(1),
+            startY: 35,
+            theme: 'grid',
+            headStyles: { fillColor: [37, 99, 235] }, // Blue header
+            styles: { fontSize: 9, cellPadding: 3 },
+        });
+
+        doc.save("Attendance_Report.pdf");
+    }
+
+    window.downloadExcel = function() {
+        const data = getExportData();
+        
+        // Create worksheet
+        const ws = XLSX.utils.aoa_to_sheet(data);
+        
+        // Create workbook
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Attendance");
+
+        // Generate filename
+        let filename = "Attendance_Data.xlsx";
+        if (dateFilter.value) filename = `Attendance_${dateFilter.value}.xlsx`;
+
+        XLSX.writeFile(wb, filename);
+    }
+
+
+    // --- 7. VIEW HISTORY Logic ---
+    window.openHistoryModal = function(id) {
+        const emp = employees.find(e => e.id === id);
+        if(!emp) return;
+
+        const selectedMonth = monthFilter.value;
+        const filteredHistory = getHistoryByMonth(emp.history, selectedMonth);
+        const stats = getStats(filteredHistory);
+
+        document.getElementById('modalName').textContent = emp.name;
+        document.getElementById('modalInitials').textContent = getInitials(emp.name);
+        document.getElementById('modalIdDisplay').textContent = `ID: ${emp.id}`;
+        document.getElementById('modalDetails').textContent = `${emp.section} • ${emp.shift}`;
+        document.getElementById('modalPhone').textContent = emp.phone;
+
+        document.getElementById('statPresent').textContent = stats.p;
+        document.getElementById('statAbsent').textContent = stats.a;
+        document.getElementById('statLeave').textContent = stats.l;
+
+        const monthSelect = document.getElementById('monthFilter');
+        const monthText = monthSelect.options[monthSelect.selectedIndex].text;
+        document.getElementById('historyTitle').textContent = 
+            selectedMonth === "" ? `History Log (All)` : `History Log (${monthText})`;
+
+        const list = document.getElementById('historyList');
+        list.innerHTML = '';
+        
+        if(filteredHistory.length === 0) {
+            list.innerHTML = '<li style="text-align:center; padding:10px; color:#999;">No data for selected period.</li>';
+        } else {
+            const sortedHistory = [...filteredHistory].sort((a,b) => new Date(b.date) - new Date(a.date));
+            sortedHistory.forEach(rec => {
+                let c = '#666';
+                if(rec.status === 'Present') c = 'var(--present-color)';
+                if(rec.status === 'Absent') c = 'var(--absent-color)';
+                if(rec.status === 'Leave') c = 'var(--leave-color)';
+                
+                list.innerHTML += `
+                    <li class="history-item">
+                        <span>${rec.date}</span>
+                        <span style="color:${c}; font-weight:bold;">${rec.status} <small style="color:#888;">(${rec.shift})</small></span>
+                    </li>`;
+            });
+        }
+        historyModal.classList.add('active');
+    }
+    window.closeHistoryModal = function() { historyModal.classList.remove('active'); }
+
+    // --- 8. ADD MEMBER Logic ---
+    window.openAddModal = function() { addMemberModal.classList.add('active'); }
+    window.closeAddModal = function() { addMemberModal.classList.remove('active'); addMemberForm.reset(); }
+
+    addMemberForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const newId = document.getElementById('newId').value.trim();
+        
+        if (employees.some(emp => emp.id === newId)) {
+            showToast('Error: ID already exists!');
+            return;
+        }
+
+        const newMember = {
+            id: newId,
+            name: document.getElementById('newName').value,
+            phone: document.getElementById('newPhone').value,
+            section: document.getElementById('newSection').value,
+            shift: document.getElementById('newShift').value,
+            history: [] 
+        };
+
+        employees.unshift(newMember);
+        saveData();
+        filterData();
+        showToast('Member Added Successfully');
+        closeAddModal();
+    });
+
+    // --- 9. MARK ATTENDANCE Logic ---
+    window.openAttendanceModal = function(id) {
+        const emp = employees.find(e => e.id === id);
+        if(!emp) return;
+        document.getElementById('attEmpName').textContent = emp.name;
+        document.getElementById('attEmpId').value = emp.id;
+        document.getElementById('attDate').valueAsDate = new Date();
+        document.getElementById('attShift').value = emp.shift; 
+        
+        attendanceModal.classList.add('active');
+    }
+    window.closeAttendanceModal = function() { attendanceModal.classList.remove('active'); }
+
+    attendanceForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('attEmpId').value; 
+        const date = document.getElementById('attDate').value;
+        const status = document.querySelector('input[name="status"]:checked').value;
+        const shift = document.getElementById('attShift').value;
+
+        const empIndex = employees.findIndex(e => e.id === id);
+        if (empIndex > -1) {
+            const existingEntryIndex = employees[empIndex].history.findIndex(h => h.date === date);
+            
+            const entry = { date: date, status: status, shift: shift };
+
+            if (existingEntryIndex > -1) {
+                employees[empIndex].history[existingEntryIndex] = entry;
+                showToast(`Updated ${date} to ${status}`);
+            } else {
+                employees[empIndex].history.unshift(entry); 
+                showToast(`Marked ${status} for ${date}`);
+            }
+            saveData();
+            filterData();
+            closeAttendanceModal();
+        }
+    });
+
+    // --- 10. DELETE Logic ---
+    window.deleteMember = function(id) {
+        const emp = employees.find(e => e.id === id);
+        if (!emp) return;
+
+        if (confirm(`Are you sure you want to delete ${emp.name} permanently?`)) {
+            const index = employees.findIndex(e => e.id === id);
+            if (index > -1) {
+                employees.splice(index, 1);
+                saveData();
+                filterData();
+                showToast('Member Deleted Successfully');
+            }
+        }
+    }
+
+    // --- 11. Filtering Logic ---
+    function filterData() {
+        const txt = searchInput.value.toLowerCase();
+        const month = monthFilter.value;
+        const sec = sectionFilter.value;
+        const shf = shiftFilter.value;
+
+        const filtered = employees.filter(emp => {
+            const idStr = String(emp.id).toLowerCase();
+            const matchSearch = emp.name.toLowerCase().includes(txt) || idStr.includes(txt);
+            const matchSec = sec === "" || emp.section === sec;
+            const matchShf = shf === "" || emp.shift === shf;
+            return matchSearch && matchSec && matchShf;
+        });
+        renderTable(filtered);
+    }
+
+    searchInput.addEventListener('input', filterData);
+    monthFilter.addEventListener('change', filterData);
+    dateFilter.addEventListener('change', filterData);
+    sectionFilter.addEventListener('change', filterData);
+    shiftFilter.addEventListener('change', filterData);
+
+    window.onclick = function(e) {
+        if(e.target == historyModal) closeHistoryModal();
+        if(e.target == addMemberModal) closeAddModal();
+        if(e.target == attendanceModal) closeAttendanceModal();
+    }
+
+    // --- INIT ---
+    checkLoginStatus();
+
+</script>
+</body>
+</html>
